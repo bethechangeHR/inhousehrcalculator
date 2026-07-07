@@ -1,5 +1,197 @@
 # VERIFICATION.md
 
+## UPDATE 2026-07-07 (second pass): SAS-magnet / reverse-lead-magnet alignment
+
+A second pass aligned the tool to the SAS-magnet mechanic: instant auto-run
+on load for pre-filled email-mode links, a `calculator_viewed` event that
+fires on every load in both channel modes (never gated behind email
+capture), retargeting pixels wired and turned on via config (Meta primary,
+clean Google/LinkedIn hooks), an accurate-or-omit personalized greeting, and
+a secondary "email me this breakdown" capture alongside the primary booking
+CTA. This pass started with a file-by-file audit against the six-item
+checklist before writing any code (see the audit delivered in-conversation);
+only the confirmed gaps were built.
+
+**What was added, with evidence:**
+
+1. **Instant auto-run on load.** `channels/resolveMode.ts` gained
+   `canAutoRun`, true when `size` (headcount) is present. `parseEmailModePrefill`
+   now also parses `name` and `linkedin_url`. `components/CalculatorApp.tsx`
+   runs the calculation in a `useEffect` when `mode === "email" && canAutoRun(...)`,
+   skipping the form entirely. Verified live in the browser: navigating
+   directly to `/?mode=email&company=Acme+Law+Group&industry=legal&state=CA&size=45&role=generalist&name=Dana+Lee&linkedin_url=...`
+   renders the full result immediately, no form, no click. A second link
+   with `size` omitted (`/?mode=email&company=Acme+Law+Group&industry=legal`)
+   correctly falls back to the pre-filled form, confirmed via the a11y
+   snapshot. Unit tests: `channels/resolveMode.test.ts` (`canAutoRun`
+   describe block, 4 new tests).
+2. **`calculator_viewed`, ungated.** `channels/types.ts` added
+   `CalculatorViewedPayload`; `channels/webhook.ts` added
+   `fireCalculatorViewedWebhook`, refactored around a shared `postEvent`
+   helper so all three events (`calculator_viewed`, `calculator_completed`,
+   `breakdown_requested`) share the same log-if-unset / POST-if-set behavior.
+   Fires once per load in `CalculatorApp` via a `useRef` guard, in both
+   channel modes, before any form interaction. Verified live: the browser
+   console shows `[calculator_viewed] ... logging payload instead of
+   sending` on every page load in both paid and email mode, before any click.
+   Unit tests: `channels/webhook.test.ts`, new `fireCalculatorViewedWebhook`
+   describe block, asserts the POST body has `event: "calculator_viewed"`,
+   carries `autoRan` and the identifying params, and has no `email` field
+   (proving it is not gated behind email capture).
+3. **Retargeting pixels, on via config.** `channels/pixel.ts` rewritten:
+   `trackCalculatorViewed` (fires a custom `CalculatorViewed` Meta event, plus
+   no-op Google/LinkedIn hooks) and `trackCalculatorCompleted` (now fires a
+   custom `CalculatorCompleted` event instead of the generic
+   `CompleteRegistration` it fired before). New
+   `components/PixelBootstrap.tsx` injects the actual Meta base script
+   (official Meta boilerplate) plus `fbq('init', ...)` and `fbq('track',
+   'PageView')`, and conditionally injects Google gtag.js and LinkedIn
+   Insight Tag base scripts, each gated on its own env ID so either can be
+   turned on independently later with no code change. Mounted in
+   `app/layout.tsx`. The feature flag (`NEXT_PUBLIC_ENABLE_PIXEL`) still
+   defaults to off in code (an unset env var is off), but is now documented
+   as the intended production setting in `README.md` and `.env.example`.
+   Verified live with the flag on and a placeholder pixel ID: `window.fbq`
+   is defined as a function, the real `fbevents.js` script is present in the
+   DOM (`document.querySelector('script[src*="fbevents"]')` returns truthy),
+   and the init/PageView/CalculatorViewed/CalculatorCompleted calls execute
+   (confirmed by Meta's own SDK warning `"[Meta Pixel] - Invalid PixelID:
+   null."`, which fires only when a real call reaches the loaded SDK with a
+   non-conforming test ID, proving the call path works end to end. A real
+   pixel ID was intentionally not used for this test).
+4. **Personalized result intro, accurate-or-omit.** New
+   `lib/personalization.ts` (`buildPersonalizedIntro`, pure function) and
+   `components/PersonalizedIntro.tsx`. Renders "Hi Dana Lee, here is Acme Law
+   Group's number." when both `name` and `company` are present, falls back to
+   name-only or company-only phrasing when just one is present, and renders
+   nothing (component returns `null`) when neither is present. Verified live
+   in both directions: the personalized link renders the exact greeting text
+   in the DOM; the link with no `name`/`company` renders no greeting
+   paragraph at all (confirmed via a11y snapshot, no broken token, no
+   "undefined"/"null" string). `linkedin_url` is threaded through as
+   pass-through logging only (webhook payloads), never read by any
+   calculation or rendering logic, no scrape attempted anywhere in the
+   codebase. Unit tests: `lib/personalization.test.ts`, 6 tests covering both
+   present, name-only, company-only, neither (null), and whitespace-only
+   treated as absent.
+5. **Secondary "email me this breakdown" CTA.** New
+   `components/SendBreakdown.tsx`, rendered under the existing primary
+   booking CTA on the result screen (unchanged: `RecommendationDisplay`
+   still links `ctaUrl` to `https://meetings.hubspot.com/bethechangehr/discoverycall`
+   for both verdicts). When an email is already on file (email mode's
+   known-contact placeholder, or a paid-mode email already captured at the
+   gate), a single click fires `breakdown_requested` with no re-ask. For a
+   net-new visitor with no email on file, the button expands a single light
+   email field before firing. New `BreakdownRequestedPayload` type and
+   `fireBreakdownRequestedWebhook`. Verified live in paid mode: after
+   unlocking the gated result with a captured email, clicking "Email me this
+   breakdown" immediately fires `[breakdown_requested] ... logging payload`
+   in the console with no additional form step (the on-file-email path).
+
+**Regression check on the honest-verdict demo:** the `/preview` scenario
+"Large headcount, honest in-house verdict path" previously relied on landing
+on an email-mode link and then manually selecting "Hiring or about to hire
+in-house" once the form loaded. Auto-run now means any email-mode link with
+`size` present skips the form entirely, which would have silently broken
+that demo path (it would auto-run straight to `outsource_favored` with the
+default `currentHrSetup: "none"`, never reaching the honest branch in the
+demo). Fixed by switching that one scenario's link to `mode=paid` (which
+still pre-fills the form from the same params via `initialValues`, since
+`page.tsx` now parses prefill in both modes) so the interactive form still
+shows and the demo works as originally intended. See `app/preview/page.tsx`.
+
+**Full verification gate, re-run after all changes above:**
+
+```
+$ npm test
+ Test Files  12 passed (12)
+      Tests  85 passed (85)
+```
+
+(Up from 11 files / 70 tests in the first pass; 1 new test file
+`lib/personalization.test.ts`, plus new describe blocks in
+`channels/resolveMode.test.ts` and `channels/webhook.test.ts`.)
+
+```
+$ npm run typecheck
+> tsc --noEmit
+(no output, exit 0)
+```
+
+```
+$ npm run lint
+> next lint
+✔ No ESLint warnings or errors
+```
+
+```
+$ npm run format:check
+> prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+```
+
+(Two files needed a Prettier pass after first being written,
+`channels/pixel.ts` and `channels/resolveMode.test.ts`, fixed with
+`npx prettier --write`, then re-verified clean.)
+
+**Fresh em/en-dash and BTC-pricing sweep across the whole repo, after this
+pass's changes**, same patterns as the first pass:
+
+```
+Pattern [—–]:
+VERIFICATION.md (this file's own documentation of the pattern)
+lib\recommendation\index.test.ts (the anti-dash test's own regex literals)
+```
+
+No new matches introduced by this pass's new files
+(`lib/personalization.ts`, `lib/personalization.test.ts`,
+`components/PixelBootstrap.tsx`, `components/PersonalizedIntro.tsx`,
+`components/SendBreakdown.tsx`, `channels/pixel.ts` rewrite,
+`channels/webhook.ts` rewrite, `channels/types.ts` additions).
+
+```
+BTC-pricing-like pattern ($799, $821, /mo, retainer):
+lib\engine\index.test.ts (anti-pricing test's own regex literals)
+lib\recommendation\index.test.ts (anti-pricing test's own regex literals)
+```
+
+Same result as the first pass: every hit is a negative-assertion test
+confirming pricing language is absent, nothing else. Rule zero holds.
+
+**Rendered-page (real browser) checks, done live in this pass, not just at
+the source level** (`npm run dev` on port 3210, exercised via the Chrome
+preview tools):
+
+- Paid mode (`/?mode=paid`): form renders with sourced salary benchmark text
+  (contains dollar figures, but these are the visitor's own benchmark, not a
+  BTC price), submitted through the email gate, full result renders with the
+  itemized breakdown, booking CTA, and the new secondary breakdown CTA. `document.documentElement.outerHTML`
+  scanned live: zero em/en dashes, zero BTC-price-like strings
+  (`$799`, `$821`, `retainer`).
+- Email mode, personalized, auto-run (`/?mode=email&...&name=Dana+Lee&linkedin_url=...`):
+  full result rendered instantly on load with the accurate greeting "Hi Dana
+  Lee, here is Acme Law Group's number.", legal-niche messaging present,
+  booking CTA and secondary breakdown CTA both present.
+- Email mode, no name/company (`/?mode=email&industry=legal&state=CA&size=45&role=generalist`):
+  full result still auto-runs (headcount present), but the greeting
+  paragraph does not render at all, confirmed via the a11y snapshot (no "Hi
+  ..." text node present anywhere in the tree).
+- `calculator_viewed` fires on every load in both modes before any
+  interaction. `calculator_completed` fires at the instant reveal (email
+  mode) and after the gate (paid mode). `breakdown_requested` fires on the
+  secondary CTA click. All three confirmed via live console output.
+- Pixel: `fbq` init/PageView fire on load, `CalculatorViewed` fires alongside
+  it, `CalculatorCompleted` fires at the full result, confirmed via the Meta
+  SDK's own validation warning firing on each call (proving the call
+  reached the loaded SDK) with the flag on and a placeholder pixel ID.
+
+Temporary local-only files used for this browser verification
+(`.env.local` with the pixel flag on and a placeholder ID, and this
+project's own `.claude/launch.json` for the dev-server preview tooling) are
+both gitignored / local-dev-only and were not committed as part of the
+feature.
+
 ## UPDATE 2026-07-07: real verification pass completed
 
 The build agent that wrote this codebase ran in an environment where its

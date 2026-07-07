@@ -16,8 +16,11 @@ export default async function HomePage({
   }
 
   const mode = resolveChannelMode(usp);
-  const emailPrefill =
-    mode === "email" ? parseEmailModePrefill(usp) : undefined;
+  // Parse prefill in both modes so calculator_viewed can carry any identifying
+  // params present. Auto-run and ungated reveal still only apply in email mode
+  // (enforced in CalculatorApp), so a stray param on a paid link cannot skip
+  // the gate.
+  const prefill = parseEmailModePrefill(usp);
 
-  return <CalculatorApp mode={mode} emailPrefill={emailPrefill} />;
+  return <CalculatorApp mode={mode} emailPrefill={prefill} />;
 }

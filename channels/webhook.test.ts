@@ -1,6 +1,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { fireCalculatorCompletedWebhook } from "./webhook";
-import type { CalculatorCompletedPayload } from "./types";
+import {
+  fireCalculatorCompletedWebhook,
+  fireCalculatorViewedWebhook,
+  fireBreakdownRequestedWebhook,
+} from "./webhook";
+import type {
+  CalculatorCompletedPayload,
+  CalculatorViewedPayload,
+} from "./types";
 
 function samplePayload(): CalculatorCompletedPayload {
   return {
@@ -70,5 +77,96 @@ describe("fireCalculatorCompletedWebhook", () => {
     const result = await fireCalculatorCompletedWebhook(samplePayload());
     expect(result.sent).toBe(false);
     expect(result.reason).toBe("network_error");
+  });
+});
+
+describe("fireCalculatorViewedWebhook", () => {
+  const originalUrl = process.env.NEXT_PUBLIC_CALCULATOR_WEBHOOK_URL;
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    process.env.NEXT_PUBLIC_CALCULATOR_WEBHOOK_URL = originalUrl;
+  });
+
+  function sampleViewed(): CalculatorViewedPayload {
+    return {
+      mode: "email",
+      timestamp: new Date().toISOString(),
+      company: "Acme Law Group",
+      name: "Dana Lee",
+      linkedinUrl: "https://linkedin.com/in/danalee",
+      industry: "legal",
+      state: "CA",
+      size: 45,
+      role: "generalist",
+      autoRan: true,
+    };
+  }
+
+  it("logs and does not throw when no webhook URL is configured", async () => {
+    delete process.env.NEXT_PUBLIC_CALCULATOR_WEBHOOK_URL;
+    const result = await fireCalculatorViewedWebhook(sampleViewed());
+    expect(result.sent).toBe(false);
+    expect(result.reason).toBe("webhook_url_not_configured");
+  });
+
+  it("POSTs a calculator_viewed event with the identifying params", async () => {
+    process.env.NEXT_PUBLIC_CALCULATOR_WEBHOOK_URL =
+      "https://example.test/webhook";
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await fireCalculatorViewedWebhook(sampleViewed());
+
+    expect(result.sent).toBe(true);
+    const call = fetchMock.mock.calls[0];
+    if (!call) throw new Error("expected fetch to have been called");
+    const [, options] = call;
+    const body = JSON.parse(options.body);
+    expect(body.event).toBe("calculator_viewed");
+    expect(body.autoRan).toBe(true);
+    expect(body.company).toBe("Acme Law Group");
+    expect(body.role).toBe("generalist");
+    // A viewed event carries no email: it is not gated behind email capture.
+    expect(body.email).toBeUndefined();
+  });
+});
+
+describe("fireBreakdownRequestedWebhook", () => {
+  const originalUrl = process.env.NEXT_PUBLIC_CALCULATOR_WEBHOOK_URL;
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(() => {
+    process.env.NEXT_PUBLIC_CALCULATOR_WEBHOOK_URL = originalUrl;
+  });
+
+  it("POSTs a breakdown_requested event with the captured email", async () => {
+    process.env.NEXT_PUBLIC_CALCULATOR_WEBHOOK_URL =
+      "https://example.test/webhook";
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await fireBreakdownRequestedWebhook({
+      mode: "paid",
+      timestamp: new Date().toISOString(),
+      email: "lead@example.com",
+      company: "Acme",
+      verdict: "outsource_favored",
+      totalAnnualCost: 163004.75,
+    });
+
+    expect(result.sent).toBe(true);
+    const call = fetchMock.mock.calls[0];
+    if (!call) throw new Error("expected fetch to have been called");
+    const [, options] = call;
+    const body = JSON.parse(options.body);
+    expect(body.event).toBe("breakdown_requested");
+    expect(body.email).toBe("lead@example.com");
   });
 });

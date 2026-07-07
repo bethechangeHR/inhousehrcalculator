@@ -22,7 +22,17 @@ const SCENARIOS: { label: string; href: string; note: string }[] = [
   {
     label: "Email mode, pre-filled, CA legal niche, 45 employees",
     href: "/?mode=email&company=Acme+Law+Group&industry=legal&state=CA&size=45&role=generalist",
-    note: "Simulates a cold-email click with known firmographics. Should show an instant, ungated preliminary result path once the form (pre-filled) is submitted.",
+    note: "Simulates a cold-email click with known firmographics and a headcount, so the result computes and shows instantly on load, no form, no button press.",
+  },
+  {
+    label: "Email mode, personalized (name + LinkedIn pass-through)",
+    href: "/?mode=email&company=Acme+Law+Group&industry=legal&state=CA&size=45&role=generalist&name=Dana+Lee&linkedin_url=https%3A%2F%2Flinkedin.com%2Fin%2Fdanalee",
+    note: 'Same as above, plus name and linkedin_url. Result page should greet "Hi Dana Lee, here is Acme Law Group\'s number." linkedin_url is pass-through logging only, never scraped.',
+  },
+  {
+    label: "Email mode, insufficient params, degrades to form",
+    href: "/?mode=email&company=Acme+Law+Group&industry=legal",
+    note: "No size (headcount) param, so auto-run does not fire. Should show the pre-filled form instead of a result built on pure defaults.",
   },
   {
     label: "Email mode, pre-filled, CPG niche, multi-state",
@@ -36,8 +46,8 @@ const SCENARIOS: { label: string; href: string; note: string }[] = [
   },
   {
     label: "Large headcount, honest in-house verdict path",
-    href: "/?mode=email&company=Big+Multistate+Co&industry=professional_services&state=CA&size=400&role=director",
-    note: 'To reach the honest in_house_may_be_right verdict in the demo, also select "Hiring or about to hire in-house" as the current HR setup once the form loads. Proves the tool is not rigged to always favor outsourcing.',
+    href: "/?mode=paid&company=Big+Multistate+Co&industry=professional_services&state=CA&size=400&role=director",
+    note: 'Uses paid mode (not email) so the form still shows even with a headcount pre-filled, since email mode with a size param now auto-runs straight to the result. Select "Hiring or about to hire in-house" as the current HR setup, then submit, to reach the honest in_house_may_be_right verdict. Proves the tool is not rigged to always favor outsourcing.',
   },
   {
     label: "Generic industry bucket, no niche messaging",

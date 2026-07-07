@@ -39,10 +39,30 @@ npm run format:check
 
 ## Channel modes
 
-- **Email mode**: `?mode=email&company=Acme&industry=legal&state=CA&size=45&role=generalist`
-  Pre-fills from URL params, shows a preliminary result instantly, ungated.
+- **Email mode**: `?mode=email&company=Acme&industry=legal&state=CA&size=45&role=generalist&name=Dana&linkedin_url=https://linkedin.com/in/dana`
+  Pre-fills from URL params. When `size` (headcount) is present, the result
+  computes and shows instantly on load, no form, no button press. If `name`
+  and/or `company` are present, the result page greets accurately ("Hi Dana,
+  here is Acme's number"); if absent, no greeting renders, ever. `size` alone
+  is the minimum bar for the instant reveal; without it, the tool degrades to
+  the pre-filled form. `linkedin_url` is pass-through logging only, the tool
+  never scrapes it.
 - **Paid mode**: `?mode=paid` or no params at all. Fully self-contained,
   single email gate at the full result.
+
+## Events
+
+Every load and completion fires a webhook event (see Environment variables
+below for where they go) and, if the pixel flag is on, a matching pixel
+event:
+
+- `calculator_viewed`: fires once on load, in both channel modes, with
+  whatever identifying params are present. Never gated behind email capture,
+  a click alone is an interest signal.
+- `calculator_completed`: fires when the visitor reaches the full result
+  (instantly in auto-run email mode, or after the email gate in paid mode).
+- `breakdown_requested`: fires when the visitor uses the secondary "email me
+  this breakdown" CTA on the result page.
 
 ## Local preview / QA mode
 
@@ -56,11 +76,21 @@ traffic or a live webhook.
 Copy `.env.example` to `.env.local` and fill in real values before deploying:
 
 - `NEXT_PUBLIC_CALCULATOR_WEBHOOK_URL`: n8n (or equivalent) endpoint that
-  receives the `calculator_completed` event. Leave blank locally, the
-  webhook call is skipped (logged to console instead) if unset.
-- `NEXT_PUBLIC_ENABLE_PIXEL`: `"true"` to enable the Meta pixel hook. Defaults
-  to off.
-- `NEXT_PUBLIC_META_PIXEL_ID`: only read when the flag above is `"true"`.
+  receives the `calculator_viewed`, `calculator_completed`, and
+  `breakdown_requested` events. Leave blank locally, each webhook call is
+  skipped (logged to console instead) if unset.
+- `NEXT_PUBLIC_ENABLE_PIXEL`: `"true"` to enable retargeting pixels. Defaults
+  to off in code, but the intended production setting is on, pixel every
+  clicker (cold and paid) for cheap retargeting. To turn it on: set this to
+  `"true"` and set `NEXT_PUBLIC_META_PIXEL_ID` to a real Meta pixel ID in the
+  Vercel project's environment variables, then redeploy.
+- `NEXT_PUBLIC_META_PIXEL_ID`: the Meta pixel ID. Only read when the flag
+  above is `"true"`. Fires a standard PageView on load and a custom
+  `CalculatorViewed` / `CalculatorCompleted` event at load and full result.
+- `NEXT_PUBLIC_GOOGLE_ADS_ID` / `NEXT_PUBLIC_LINKEDIN_PARTNER_ID`: optional,
+  clean hooks for Google Ads and LinkedIn Insight Tag. Each base script and
+  event only fires once its own ID is set, independent of the other two. Not
+  currently in use, set either if BTC starts running Google or LinkedIn ads.
 
 ## Deployment
 

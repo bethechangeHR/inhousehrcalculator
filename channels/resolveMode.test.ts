@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { resolveChannelMode, parseEmailModePrefill } from "./resolveMode";
+import {
+  resolveChannelMode,
+  parseEmailModePrefill,
+  canAutoRun,
+} from "./resolveMode";
 
 describe("resolveChannelMode", () => {
   it("resolves email mode from an explicit mode=email param", () => {
@@ -54,6 +58,22 @@ describe("parseEmailModePrefill", () => {
     expect(prefill.size).toBeUndefined();
   });
 
+  it("parses name and linkedin_url when present", () => {
+    const params = new URLSearchParams(
+      "name=Dana+Lee&linkedin_url=https%3A%2F%2Flinkedin.com%2Fin%2Fdanalee",
+    );
+    const prefill = parseEmailModePrefill(params);
+    expect(prefill.name).toBe("Dana Lee");
+    expect(prefill.linkedinUrl).toBe("https://linkedin.com/in/danalee");
+  });
+
+  it("treats blank name and linkedin_url as absent", () => {
+    const params = new URLSearchParams("name=+&linkedin_url=+");
+    const prefill = parseEmailModePrefill(params);
+    expect(prefill.name).toBeUndefined();
+    expect(prefill.linkedinUrl).toBeUndefined();
+  });
+
   it("returns an empty prefill object for no params", () => {
     const prefill = parseEmailModePrefill(new URLSearchParams(""));
     expect(prefill.company).toBeUndefined();
@@ -61,5 +81,28 @@ describe("parseEmailModePrefill", () => {
     expect(prefill.size).toBeUndefined();
     expect(prefill.role).toBeUndefined();
     expect(prefill.industry).toBeUndefined();
+    expect(prefill.name).toBeUndefined();
+    expect(prefill.linkedinUrl).toBeUndefined();
+  });
+});
+
+describe("canAutoRun", () => {
+  it("allows auto-run when a positive headcount (size) is present", () => {
+    expect(canAutoRun({ size: 45 })).toBe(true);
+  });
+
+  it("blocks auto-run when size is absent", () => {
+    expect(
+      canAutoRun({ company: "Acme", state: "CA", role: "generalist" }),
+    ).toBe(false);
+  });
+
+  it("blocks auto-run for a zero or negative size", () => {
+    expect(canAutoRun({ size: 0 })).toBe(false);
+    expect(canAutoRun({ size: -5 })).toBe(false);
+  });
+
+  it("blocks auto-run for an undefined prefill", () => {
+    expect(canAutoRun(undefined)).toBe(false);
   });
 });

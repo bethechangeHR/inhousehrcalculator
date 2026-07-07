@@ -1,5 +1,22 @@
 # REVIEW.md
 
+**Live at https://btc-hr-cost-calculator.vercel.app** (deployed 2026-07-07,
+auto-promoted to production on its first-ever deploy, before this checklist
+was signed off). Noah's call: leave it live and review in place rather than
+take it down. Treat items below as the gate for calling this officially
+launched, not as a pre-launch blocker on the URL itself.
+
+**2026-07-07, second pass:** the tool was aligned to the SAS-magnet /
+reverse-lead-magnet mechanic. Added: instant auto-run on load for pre-filled
+email-mode links (no form, no click, when a headcount param is present),
+a `calculator_viewed` event on every load in both modes (never gated behind
+email), retargeting pixels wired and code-level enabled by default via
+config (Meta primary, clean Google/LinkedIn hooks), an accurate-or-omit
+personalized greeting ("Hi Dana, here is Acme's number"), and a secondary
+"email me this breakdown" CTA alongside the unchanged primary booking CTA.
+See `VERIFICATION.md`'s second-pass section for full evidence. This has not
+yet been pushed/deployed, see "Before anything else" below.
+
 One-screen checklist for Noah to sign off on before this tool goes public.
 See `VERIFICATION.md` first for the full evidence gate, including the
 disclosure that automated test/lint/typecheck commands could not be run in
@@ -11,14 +28,29 @@ the build environment and still need to be run by a human before launch.
       `npm run format:check` all run for real and passing as of 2026-07-07.
       See `VERIFICATION.md` update note for the one real bug found and fixed
       (a test-coverage gap in the "not rigged" verdict test) and the one
-      TypeScript error fixed along the way.
+      TypeScript error fixed along the way. Re-run again in the second pass
+      the same day: 85/85 tests, still clean.
 - [x] `btc-logo-color.png` and `btc-logo-white.png` copied into `/public`.
 - [x] `git init` and initial commit done as of 2026-07-07.
 - [ ] Set `NEXT_PUBLIC_CALCULATOR_WEBHOOK_URL` to the real n8n endpoint in
-      the deployment environment (Vercel project settings), not committed
-      to the repo.
-- [ ] Push to `https://github.com/bethechangeHR/inhousehrcalculator.git`
-      once this checklist is signed off.
+      the Vercel project's environment variables (Project Settings →
+      Environment Variables on operations-4362s-projects/btc-hr-cost-calculator),
+      not committed to the repo. Not set yet, so the live webhook currently
+      no-ops (logs instead of sending) for all three events
+      (`calculator_viewed`, `calculator_completed`, `breakdown_requested`).
+- [x] Pushed to `https://github.com/bethechangeHR/inhousehrcalculator.git`.
+- [x] Deployed to Vercel under the BTC account (operations-4362), connected
+      to the GitHub repo for auto-deploy on push to `main`.
+- [ ] Second-pass changes (SAS-magnet alignment, see banner above) committed
+      and pushed, so the live deploy reflects auto-run, `calculator_viewed`,
+      the pixel wiring, personalization, and the secondary breakdown CTA.
+      Not yet pushed as of this checklist update.
+- [ ] Set `NEXT_PUBLIC_META_PIXEL_ID` to a real Meta pixel ID in Vercel's
+      environment variables. `NEXT_PUBLIC_ENABLE_PIXEL` is code-level ready
+      to turn on (per Noah's decision to pixel every clicker for cheap
+      retargeting), but nothing fires on the live site until both env vars
+      are set. `NEXT_PUBLIC_GOOGLE_ADS_ID` / `NEXT_PUBLIC_LINKEDIN_PARTNER_ID`
+      are optional, only needed if/when BTC runs Google or LinkedIn ads.
 
 ## Numbers to eyeball confirm
 
@@ -70,20 +102,29 @@ the build environment and still need to be run by a human before launch.
 
 ## Structural checks
 
-- [ ] Confirm zero BTC pricing anywhere by opening `/?mode=paid` and
-      `/?mode=email&...` in a real browser, viewing source, and searching
-      for "$", "retainer", "/mo", "per month". `VERIFICATION.md` section 8
-      covers the source-code-level scan; this is the rendered-page check
-      that still needs a live browser.
+- [x] Confirm zero BTC pricing anywhere by opening `/?mode=paid` and
+      `/?mode=email&...` in a real browser and scanning rendered HTML for
+      "retainer", "$799", "$821". Done live in this session (dev server,
+      Chrome preview tools), see `VERIFICATION.md` second-pass section.
+      Human should still spot-check the deployed production URL the same
+      way after the second-pass push.
 - [ ] Confirm the honest in-house verdict actually renders by visiting
       `/preview` and clicking the "Large headcount, honest in-house verdict
-      path" scenario, then selecting "Hiring or about to hire in-house" as
-      the current HR setup.
+      path" scenario (now a `mode=paid` link so the form still shows), then
+      selecting "Hiring or about to hire in-house" as the current HR setup.
 - [ ] Confirm the webhook payload shape in `channels/webhook.ts` matches
-      what your n8n workflow expects to receive, adjust field names if
-      needed before wiring it to the real workflow.
-- [ ] Decide whether to enable the Meta pixel (`NEXT_PUBLIC_ENABLE_PIXEL`)
-      and if so, set a real `NEXT_PUBLIC_META_PIXEL_ID`. Off by default.
+      what your n8n workflow expects to receive for all three events
+      (`calculator_viewed`, `calculator_completed`, `breakdown_requested`),
+      adjust field names if needed before wiring it to the real workflow.
+- [ ] Set a real `NEXT_PUBLIC_META_PIXEL_ID` in Vercel (see above). The flag
+      itself is intended to be on; only the real ID is missing.
+- [ ] Confirm the auto-run threshold is right: any email-mode link with a
+      `size` (headcount) param now skips the form and shows the result
+      instantly. If a cold-email link is ever sent without headcount, it
+      degrades to the pre-filled form, confirm that is the desired fallback.
+- [ ] Confirm the "email me this breakdown" secondary CTA copy and placement
+      (`components/SendBreakdown.tsx`) reads right under the primary booking
+      CTA, not competing with it.
 
 ## Sign-off
 

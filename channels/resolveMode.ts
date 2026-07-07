@@ -39,6 +39,8 @@ export function parseEmailModePrefill(
 ): EmailModePrefill {
   const company = searchParams.get("company") ?? undefined;
   const state = searchParams.get("state") ?? undefined;
+  const name = searchParams.get("name") ?? undefined;
+  const linkedinUrl = searchParams.get("linkedin_url") ?? undefined;
 
   const sizeRaw = searchParams.get("size");
   const size = sizeRaw ? Number.parseInt(sizeRaw, 10) : undefined;
@@ -61,5 +63,21 @@ export function parseEmailModePrefill(
     size: size && Number.isFinite(size) && size > 0 ? size : undefined,
     role,
     industry,
+    name: name && name.trim().length > 0 ? name.trim() : undefined,
+    linkedinUrl:
+      linkedinUrl && linkedinUrl.trim().length > 0
+        ? linkedinUrl.trim()
+        : undefined,
   };
+}
+
+/**
+ * Whether email mode has enough to compute and show a result on load with no
+ * interaction. Headcount (size) is the primary cost driver, so it is the
+ * minimum bar: with it, state/role/salary fall back to sourced defaults and
+ * the number is meaningful. Without it, the tool degrades gracefully to the
+ * pre-filled form instead of showing a result built on pure defaults.
+ */
+export function canAutoRun(prefill: EmailModePrefill | undefined): boolean {
+  return typeof prefill?.size === "number" && prefill.size > 0;
 }

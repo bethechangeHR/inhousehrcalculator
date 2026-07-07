@@ -16,6 +16,12 @@ export interface EmailModePrefill {
   state?: string;
   size?: number;
   role?: HrRoleLevel;
+  /** Optional contact name, used only for an accurate-or-omit greeting on the
+   * result page. Never required, never guessed. */
+  name?: string;
+  /** Optional LinkedIn URL. Pass-through logging only. The tool never scrapes
+   * LinkedIn. Enrichment happens upstream in the email pipeline, not here. */
+  linkedinUrl?: string;
 }
 
 export interface CalculatorCompletedPayload {
@@ -24,6 +30,10 @@ export interface CalculatorCompletedPayload {
   company?: string;
   email: string;
   phone?: string;
+  /** Pass-through only, for the n8n pipeline to correlate the lead. Not
+   * scraped or used by the tool itself. */
+  name?: string;
+  linkedinUrl?: string;
   headcount: number;
   state: string;
   multiState: boolean;
@@ -40,4 +50,41 @@ export interface CalculatorCompletedPayload {
     enabled: boolean;
     smsOptIn: boolean;
   };
+}
+
+/**
+ * calculator_viewed fires on tool load, in a tracked session, with whatever
+ * identifying params are present. A click alone is an interest signal, so it
+ * must be logged even if the visitor never fills the form or books. This is
+ * never gated behind email capture.
+ */
+export interface CalculatorViewedPayload {
+  mode: ChannelMode;
+  timestamp: string;
+  company?: string;
+  name?: string;
+  linkedinUrl?: string;
+  industry?: IndustryBucket;
+  state?: string;
+  size?: number;
+  role?: HrRoleLevel;
+  /** True when email mode had enough params to compute and show a result on
+   * load without any interaction. */
+  autoRan: boolean;
+}
+
+/**
+ * breakdown_requested fires when a visitor asks to be emailed their itemized
+ * breakdown from the result page. Consistent with the channel-gating rules:
+ * known contacts (email mode) are ungated and their on-file address is used,
+ * net-new visitors (paid mode) supply a single email at this step.
+ */
+export interface BreakdownRequestedPayload {
+  mode: ChannelMode;
+  timestamp: string;
+  email: string;
+  company?: string;
+  name?: string;
+  verdict: string;
+  totalAnnualCost: number;
 }

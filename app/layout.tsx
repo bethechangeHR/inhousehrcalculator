@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { PixelBootstrap } from "@/components/PixelBootstrap";
 
 export const metadata: Metadata = {
   title: "In-House HR Cost Calculator | Be the Change HR",
@@ -15,6 +16,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="min-h-screen bg-btc-white text-btc-gray antialiased">
+        <PixelBootstrap />
         {children}
       </body>
     </html>

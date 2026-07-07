@@ -1,23 +1,82 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { calculateInHouseCost } from "@/lib/engine";
+import { resolveSalaryBenchmark } from "@/lib/engine/salaryBenchmark";
 import { buildRecommendation } from "@/lib/recommendation";
 import type { EngineResult } from "@/lib/engine/types";
 import type { RecommendationResult } from "@/lib/recommendation/types";
 import type { ChannelMode, EmailModePrefill } from "@/channels/types";
-import { fireCalculatorCompletedWebhook } from "@/channels/webhook";
-import { trackCalculatorCompleted } from "@/channels/pixel";
+import { canAutoRun } from "@/channels/resolveMode";
+import {
+  fireCalculatorCompletedWebhook,
+  fireCalculatorViewedWebhook,
+  fireBreakdownRequestedWebhook,
+} from "@/channels/webhook";
+import {
+  trackCalculatorViewed,
+  trackCalculatorCompleted,
+} from "@/channels/pixel";
 import {
   CalculatorForm,
   type CalculatorFormValues,
 } from "@/components/CalculatorForm";
 import { CostBreakdown } from "@/components/CostBreakdown";
 import { RecommendationDisplay } from "@/components/RecommendationDisplay";
+import { PersonalizedIntro } from "@/components/PersonalizedIntro";
+import { SendBreakdown } from "@/components/SendBreakdown";
 import { EmailGate } from "@/components/EmailGate";
 import { Logo } from "@/components/Logo";
 
 type Stage = "form" | "gate" | "result";
+
+const ON_FILE_EMAIL = "on-file@prefilled.contact";
+
+function runCalculation(values: CalculatorFormValues): {
+  result: EngineResult;
+  rec: RecommendationResult;
+} {
+  const result = calculateInHouseCost({
+    baseSalary: values.baseSalary,
+    state: values.state,
+    roleLevel: values.roleLevel,
+    headcount: values.headcount,
+  });
+  const rec = buildRecommendation({
+    engineResult: result,
+    headcount: values.headcount,
+    state: values.state,
+    multiState: values.multiState,
+    industry: values.industry,
+    currentHrSetup: values.currentHrSetup,
+    promptingReason: values.promptingReason,
+    roleLevel: values.roleLevel,
+  });
+  return { result, rec };
+}
+
+// Builds a full set of form values from an email-mode prefill, filling any
+// param that was not passed with the same sourced defaults the form uses. This
+// is what makes an instant, no-interaction result possible while degrading
+// gracefully on the fields the link did not include.
+function valuesFromPrefill(prefill: EmailModePrefill): CalculatorFormValues {
+  const state = prefill.state?.toUpperCase() || "CA";
+  const roleLevel = prefill.role ?? "generalist";
+  const headcount = prefill.size ?? 25;
+  const benchmark = resolveSalaryBenchmark(roleLevel, state);
+  return {
+    company: prefill.company ?? "",
+    headcount,
+    state,
+    multiState: false,
+    industry: prefill.industry ?? "professional_services",
+    industryOther: "",
+    currentHrSetup: "none",
+    promptingReason: "outgrowing_informal_hr",
+    roleLevel,
+    baseSalary: Math.round(benchmark.annualSalary),
+  };
+}
 
 export function CalculatorApp({
   mode,
@@ -26,8 +85,8 @@ export function CalculatorApp({
   mode: ChannelMode;
   emailPrefill?: EmailModePrefill;
 }) {
-  // Email mode shows a preliminary result instantly, ungated. Paid mode
-  // gates the full result behind a single email field.
+  const autoRan = mode === "email" && canAutoRun(emailPrefill);
+
   const [stage, setStage] = useState<Stage>("form");
   const [formValues, setFormValues] = useState<CalculatorFormValues | null>(
     null,
@@ -36,24 +95,49 @@ export function CalculatorApp({
   const [recommendation, setRecommendation] =
     useState<RecommendationResult | null>(null);
   const [capturedEmail, setCapturedEmail] = useState<string | null>(null);
+  const viewedFired = useRef(false);
+  const didAutoRun = useRef(false);
+
+  // Fire calculator_viewed once on load, in a tracked session, with whatever
+  // identifying params are present. A click alone is an interest signal, so it
+  // is logged even if the visitor never fills the form or books. Never gated.
+  useEffect(() => {
+    if (viewedFired.current) return;
+    viewedFired.current = true;
+    void fireCalculatorViewedWebhook({
+      mode,
+      timestamp: new Date().toISOString(),
+      company: emailPrefill?.company,
+      name: emailPrefill?.name,
+      linkedinUrl: emailPrefill?.linkedinUrl,
+      industry: emailPrefill?.industry,
+      state: emailPrefill?.state,
+      size: emailPrefill?.size,
+      role: emailPrefill?.role,
+      autoRan,
+    });
+    trackCalculatorViewed();
+  }, [mode, emailPrefill, autoRan]);
+
+  // Email mode with enough params: compute and show the result instantly on
+  // load, no form, no button press, ungated (BTC already has this contact's
+  // email). If params are insufficient, this does not run and the pre-filled
+  // form is shown instead.
+  useEffect(() => {
+    if (!autoRan || didAutoRun.current || !emailPrefill) return;
+    didAutoRun.current = true;
+    const values = valuesFromPrefill(emailPrefill);
+    const { result, rec } = runCalculation(values);
+    setFormValues(values);
+    setEngineResult(result);
+    setRecommendation(rec);
+    setStage("result");
+    void fireEmailModeCompletion(result, rec, values);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoRan, emailPrefill]);
 
   function handleFormSubmit(values: CalculatorFormValues) {
-    const result = calculateInHouseCost({
-      baseSalary: values.baseSalary,
-      state: values.state,
-      roleLevel: values.roleLevel,
-      headcount: values.headcount,
-    });
-    const rec = buildRecommendation({
-      engineResult: result,
-      headcount: values.headcount,
-      state: values.state,
-      multiState: values.multiState,
-      industry: values.industry,
-      currentHrSetup: values.currentHrSetup,
-      promptingReason: values.promptingReason,
-      roleLevel: values.roleLevel,
-    });
+    const { result, rec } = runCalculation(values);
 
     setFormValues(values);
     setEngineResult(result);
@@ -81,6 +165,8 @@ export function CalculatorApp({
       company: formValues.company || undefined,
       email,
       phone,
+      name: emailPrefill?.name,
+      linkedinUrl: emailPrefill?.linkedinUrl,
       headcount: formValues.headcount,
       state: formValues.state,
       multiState: formValues.multiState,
@@ -108,7 +194,9 @@ export function CalculatorApp({
       mode,
       timestamp: new Date().toISOString(),
       company: values.company || undefined,
-      email: capturedEmail ?? "on-file@prefilled.contact",
+      email: capturedEmail ?? ON_FILE_EMAIL,
+      name: emailPrefill?.name,
+      linkedinUrl: emailPrefill?.linkedinUrl,
       headcount: values.headcount,
       state: values.state,
       multiState: values.multiState,
@@ -122,6 +210,25 @@ export function CalculatorApp({
     });
     trackCalculatorCompleted();
   }
+
+  function handleBreakdownRequest(email: string) {
+    if (!engineResult || !recommendation) return;
+    void fireBreakdownRequestedWebhook({
+      mode,
+      timestamp: new Date().toISOString(),
+      email,
+      company: formValues?.company || emailPrefill?.company,
+      name: emailPrefill?.name,
+      verdict: recommendation.verdict,
+      totalAnnualCost: engineResult.totalAnnualCost,
+    });
+  }
+
+  // Email on file for the secondary send: a captured paid-mode email, or the
+  // known-contact placeholder in email mode. Email mode contacts are ungated,
+  // so the send goes out to their on-file address without re-asking.
+  const breakdownOnFileEmail =
+    capturedEmail ?? (mode === "email" ? ON_FILE_EMAIL : undefined);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-10">
@@ -159,9 +266,17 @@ export function CalculatorApp({
       )}
 
       {stage === "result" && engineResult && recommendation && (
-        <div className="mt-10">
+        <div className="mt-10 space-y-6">
+          <PersonalizedIntro
+            name={emailPrefill?.name}
+            company={formValues?.company || emailPrefill?.company}
+          />
           <CostBreakdown result={engineResult} />
           <RecommendationDisplay recommendation={recommendation} />
+          <SendBreakdown
+            onFileEmail={breakdownOnFileEmail}
+            onRequest={handleBreakdownRequest}
+          />
         </div>
       )}
     </div>
