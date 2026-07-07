@@ -1,0 +1,32 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --btc-teal: #17aa96;
+  --btc-gray: #676766;
+  --btc-white: #ffffff;
+  --btc-gold: #c2a268;
+}
+
+html,
+body {
+  background-color: var(--btc-white);
+  color: var(--btc-gray);
+}
+
+body {
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    sans-serif;
+}
+
+/* Visible focus outline for keyboard navigation, teal to stay brand-pure
+   rather than introducing a new accent color for focus states. */
+:focus-visible {
+  outline: 3px solid var(--btc-teal);
+  outline-offset: 2px;
+}
