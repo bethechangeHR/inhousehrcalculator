@@ -3,15 +3,21 @@ import { calculateInHouseCost } from "./index";
 import type { EngineInput } from "./types";
 
 describe("calculateInHouseCost, composition and edge cases", () => {
-  it("computes a positive total for a typical CA generalist hire", () => {
+  it("computes a positive recurring total for a typical CA generalist hire", () => {
     const input: EngineInput = {
       baseSalary: 72910,
       state: "CA",
       roleLevel: "generalist",
     };
     const result = calculateInHouseCost(input);
-    expect(result.totalAnnualCost).toBeGreaterThan(input.baseSalary);
-    expect(result.totalMonthlyCost).toBeCloseTo(result.totalAnnualCost / 12, 6);
+    expect(result.totalAnnualRecurringCost).toBeGreaterThan(input.baseSalary);
+    expect(result.totalMonthlyCost).toBeCloseTo(
+      result.totalAnnualRecurringCost / 12,
+      6,
+    );
+    expect(result.totalYearOneCost).toBeGreaterThan(
+      result.totalAnnualRecurringCost,
+    );
   });
 
   it("does not double-count PTO in the total (PTO excluded from sum, benefits load included once)", () => {
@@ -21,21 +27,31 @@ describe("calculateInHouseCost, composition and edge cases", () => {
       roleLevel: "generalist",
     };
     const result = calculateInHouseCost(input);
-    const manualSum =
+    const manualRecurringSum =
       result.baseSalary.annualAmount +
       result.employerPayrollTaxes.total +
       result.benefitsLoad.annualAmount +
+      result.hrisCost.annualAmount +
+      result.turnoverRiskCost.annualAmount;
+    expect(result.totalAnnualRecurringCost).toBeCloseTo(manualRecurringSum, 2);
+
+    const manualOneTimeSum =
       result.recruitingCost.annualAmount +
       result.rampCost.annualAmount +
-      result.hrisCost.annualAmount +
-      result.overheadCost.annualAmount +
-      result.turnoverRiskCost.annualAmount;
-    expect(result.totalAnnualCost).toBeCloseTo(manualSum, 2);
+      result.equipmentSetupCost.annualAmount;
+    expect(result.totalOneTimeCost).toBeCloseTo(manualOneTimeSum, 2);
+    expect(result.totalYearOneCost).toBeCloseTo(
+      manualRecurringSum + manualOneTimeSum,
+      2,
+    );
 
     // Adding PTO again would inflate the total, confirm it does NOT match.
     const withPtoDoubleCounted =
-      manualSum + result.ptoCoverageInfo.annualAmount;
-    expect(result.totalAnnualCost).not.toBeCloseTo(withPtoDoubleCounted, 2);
+      manualRecurringSum + result.ptoCoverageInfo.annualAmount;
+    expect(result.totalAnnualRecurringCost).not.toBeCloseTo(
+      withPtoDoubleCounted,
+      2,
+    );
   });
 
   it("handles a tiny-headcount company (5 employees) without error", () => {
@@ -46,8 +62,8 @@ describe("calculateInHouseCost, composition and edge cases", () => {
       headcount: 5,
     };
     const result = calculateInHouseCost(input);
-    expect(result.totalAnnualCost).toBeGreaterThan(0);
-    expect(Number.isFinite(result.totalAnnualCost)).toBe(true);
+    expect(result.totalYearOneCost).toBeGreaterThan(0);
+    expect(Number.isFinite(result.totalYearOneCost)).toBe(true);
   });
 
   it("handles a very large headcount company (300 employees) without error", () => {
@@ -58,8 +74,8 @@ describe("calculateInHouseCost, composition and edge cases", () => {
       headcount: 300,
     };
     const result = calculateInHouseCost(input);
-    expect(result.totalAnnualCost).toBeGreaterThan(0);
-    expect(Number.isFinite(result.totalAnnualCost)).toBe(true);
+    expect(result.totalYearOneCost).toBeGreaterThan(0);
+    expect(Number.isFinite(result.totalYearOneCost)).toBe(true);
   });
 
   it("handles a missing optional headcount input (undefined) without error", () => {
@@ -69,7 +85,7 @@ describe("calculateInHouseCost, composition and edge cases", () => {
       roleLevel: "manager",
     };
     const result = calculateInHouseCost(input);
-    expect(result.totalAnnualCost).toBeGreaterThan(0);
+    expect(result.totalYearOneCost).toBeGreaterThan(0);
   });
 
   it("produces a different (higher) FUTA line for CA vs a non-CA state at the same salary", () => {
@@ -115,6 +131,6 @@ describe("calculateInHouseCost, composition and edge cases", () => {
       roleLevel: "manager",
       headcount: 80,
     });
-    expect(result.totalAnnualCost).toBeGreaterThan(0);
+    expect(result.totalYearOneCost).toBeGreaterThan(0);
   });
 });

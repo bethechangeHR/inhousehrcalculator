@@ -2,7 +2,8 @@
  * lib/engine/hiringCosts.ts
  *
  * Recruiting cost-per-hire, onboarding/ramp cost, HRIS/software cost, and
- * overhead allocation. All values imported from data/assumptions.ts.
+ * one-time equipment/workspace setup cost. All values imported from
+ * data/assumptions.ts.
  */
 
 import type { CostLineItem } from "./types";
@@ -10,7 +11,7 @@ import {
   RECRUITING_COST_PER_HIRE,
   RAMP_COST_PERCENT_OF_SALARY,
   HRIS_MONTHLY_COST_ESTIMATE,
-  OVERHEAD_MONTHLY_PER_EMPLOYEE_ESTIMATE,
+  EQUIPMENT_SETUP_COST_ESTIMATE,
 } from "@/data/assumptions";
 
 export function calculateRecruitingCost(): CostLineItem {
@@ -40,11 +41,15 @@ export function calculateHrisCost(): CostLineItem {
   };
 }
 
-export function calculateOverheadCost(): CostLineItem {
+/**
+ * One-time equipment/workspace setup cost, incurred once when the hire is
+ * made. Not multiplied by 12, this is not a recurring monthly charge.
+ */
+export function calculateEquipmentSetupCost(): CostLineItem {
   return {
-    label: "Overhead allocation (workspace, equipment, estimate)",
-    annualAmount: OVERHEAD_MONTHLY_PER_EMPLOYEE_ESTIMATE.value * 12,
-    confidence: OVERHEAD_MONTHLY_PER_EMPLOYEE_ESTIMATE.confidence,
-    source: OVERHEAD_MONTHLY_PER_EMPLOYEE_ESTIMATE.source,
+    label: "Equipment and workspace setup (one-time)",
+    annualAmount: EQUIPMENT_SETUP_COST_ESTIMATE.value,
+    confidence: EQUIPMENT_SETUP_COST_ESTIMATE.confidence,
+    source: EQUIPMENT_SETUP_COST_ESTIMATE.source,
   };
 }

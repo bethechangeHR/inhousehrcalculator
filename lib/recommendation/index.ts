@@ -65,7 +65,7 @@ export function buildRecommendation(
   const verdictHeadline =
     verdict === "in_house_may_be_right"
       ? "At your size, a dedicated in-house hire may genuinely be the right call."
-      : "For roughly what this hire costs, a boutique HR team covers far more ground.";
+      : "A boutique HR team covers far more ground than this one hire can.";
 
   const verdictExplanation =
     verdict === "in_house_may_be_right"

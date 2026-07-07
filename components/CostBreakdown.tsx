@@ -11,12 +11,14 @@ function Row({
   confidence,
   source,
   indent = false,
+  oneTime = false,
 }: {
   label: string;
   amount: number;
   confidence: "confirmed" | "estimate" | "unverified";
   source: string;
   indent?: boolean;
+  oneTime?: boolean;
 }) {
   return (
     <div
@@ -34,7 +36,9 @@ function Row({
       </div>
       <div className="text-right font-semibold">
         {formatCurrencyPrecise(amount)}
-        <span className="ml-1 text-xs font-normal text-btc-gray">/yr</span>
+        <span className="ml-1 text-xs font-normal text-btc-gray">
+          {oneTime ? " one-time" : "/yr"}
+        </span>
       </div>
     </div>
   );
@@ -47,13 +51,15 @@ export function CostBreakdown({ result }: { result: EngineResult }) {
     <div className="rounded-lg border border-btc-gray/20 p-6">
       <div className="flex flex-col items-center text-center">
         <p className="text-sm uppercase tracking-wide text-btc-gray">
-          Fully-loaded annual cost of this one hire
+          Fully-loaded cost of this one hire, year one
         </p>
         <p className="mt-2 text-4xl font-bold text-btc-teal sm:text-5xl">
-          {formatCurrency(result.totalAnnualCost)}
+          {formatCurrency(result.totalYearOneCost)}
         </p>
-        <p className="mt-1 text-btc-gray">
-          {formatCurrency(result.totalMonthlyCost)} per month
+        <p className="mt-2 text-sm text-btc-gray">
+          {formatCurrency(result.totalAnnualRecurringCost)}/year (
+          {formatCurrency(result.totalMonthlyCost)}/month) ongoing from year
+          two, once the one-time hiring costs below are behind you.
         </p>
       </div>
 
@@ -70,6 +76,9 @@ export function CostBreakdown({ result }: { result: EngineResult }) {
 
       {expanded && (
         <div className="mt-4">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-btc-teal">
+            Ongoing, every year this hire is employed
+          </p>
           <Row
             label={result.baseSalary.label}
             amount={result.baseSalary.annualAmount}
@@ -126,28 +135,10 @@ export function CostBreakdown({ result }: { result: EngineResult }) {
             indent
           />
           <Row
-            label={result.recruitingCost.label}
-            amount={result.recruitingCost.annualAmount}
-            confidence={result.recruitingCost.confidence}
-            source={result.recruitingCost.source}
-          />
-          <Row
-            label={result.rampCost.label}
-            amount={result.rampCost.annualAmount}
-            confidence={result.rampCost.confidence}
-            source={result.rampCost.source}
-          />
-          <Row
             label={result.hrisCost.label}
             amount={result.hrisCost.annualAmount}
             confidence={result.hrisCost.confidence}
             source={result.hrisCost.source}
-          />
-          <Row
-            label={result.overheadCost.label}
-            amount={result.overheadCost.annualAmount}
-            confidence={result.overheadCost.confidence}
-            source={result.overheadCost.source}
           />
           <Row
             label={result.turnoverRiskCost.label}
@@ -155,10 +146,38 @@ export function CostBreakdown({ result }: { result: EngineResult }) {
             confidence={result.turnoverRiskCost.confidence}
             source={`${(result.turnoverRiskCost.annualProbability * 100).toFixed(0)}% annual probability x ${(result.turnoverRiskCost.replacementMultiple * 100).toFixed(0)}% of salary if it happens. ${result.turnoverRiskCost.source}`}
           />
+
+          <p className="mb-2 mt-6 text-xs font-semibold uppercase tracking-wide text-btc-teal">
+            One-time, year one only
+          </p>
+          <Row
+            label={result.recruitingCost.label}
+            amount={result.recruitingCost.annualAmount}
+            confidence={result.recruitingCost.confidence}
+            source={result.recruitingCost.source}
+            oneTime
+          />
+          <Row
+            label={result.rampCost.label}
+            amount={result.rampCost.annualAmount}
+            confidence={result.rampCost.confidence}
+            source={result.rampCost.source}
+            oneTime
+          />
+          <Row
+            label={result.equipmentSetupCost.label}
+            amount={result.equipmentSetupCost.annualAmount}
+            confidence={result.equipmentSetupCost.confidence}
+            source={result.equipmentSetupCost.source}
+            oneTime
+          />
+
           <p className="mt-3 text-xs text-btc-gray">
             The line marked &quot;of which, paid time off&quot; is already
             included inside the benefits load above. It is shown separately for
-            transparency and is not an additional cost.
+            transparency and is not an additional cost. Recruiting, ramp, and
+            equipment setup are incurred once, in the year this hire is made,
+            not every year after.
           </p>
         </div>
       )}

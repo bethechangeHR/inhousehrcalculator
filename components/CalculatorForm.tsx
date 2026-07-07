@@ -8,7 +8,10 @@ import type {
   PromptingReason,
 } from "@/lib/recommendation/types";
 import { resolveSalaryBenchmark } from "@/lib/engine/salaryBenchmark";
-import { formatCurrency } from "@/lib/utils/format";
+import {
+  formatCurrencyThousands,
+  roundUpToNearestThousand,
+} from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 
 export interface CalculatorFormValues {
@@ -75,7 +78,10 @@ export function CalculatorForm({
   onSubmit: (values: CalculatorFormValues) => void;
 }) {
   const [company, setCompany] = useState(initialValues.company ?? "");
-  const [headcount, setHeadcount] = useState(initialValues.headcount ?? 25);
+  const [headcountInput, setHeadcountInput] = useState(
+    initialValues.headcount ? String(initialValues.headcount) : "25",
+  );
+  const [headcountError, setHeadcountError] = useState<string | null>(null);
   const [state, setState] = useState(initialValues.state ?? "CA");
   const [multiState, setMultiState] = useState(
     initialValues.multiState ?? false,
@@ -96,7 +102,8 @@ export function CalculatorForm({
 
   const benchmark = resolveSalaryBenchmark(roleLevel, state);
   const [baseSalary, setBaseSalary] = useState<number>(
-    initialValues.baseSalary ?? Math.round(benchmark.annualSalary),
+    initialValues.baseSalary ??
+      roundUpToNearestThousand(benchmark.annualSalary),
   );
   const [salaryTouched, setSalaryTouched] = useState(false);
 
@@ -104,7 +111,7 @@ export function CalculatorForm({
     setRoleLevel(next);
     if (!salaryTouched) {
       const nextBenchmark = resolveSalaryBenchmark(next, state);
-      setBaseSalary(Math.round(nextBenchmark.annualSalary));
+      setBaseSalary(roundUpToNearestThousand(nextBenchmark.annualSalary));
     }
   }
 
@@ -112,17 +119,27 @@ export function CalculatorForm({
     setState(next);
     if (!salaryTouched) {
       const nextBenchmark = resolveSalaryBenchmark(roleLevel, next);
-      setBaseSalary(Math.round(nextBenchmark.annualSalary));
+      setBaseSalary(roundUpToNearestThousand(nextBenchmark.annualSalary));
     }
   }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const parsedHeadcount = Number.parseInt(headcountInput, 10);
+    if (
+      headcountInput.trim() === "" ||
+      !Number.isFinite(parsedHeadcount) ||
+      parsedHeadcount < 1
+    ) {
+      setHeadcountError("Enter the number of employees.");
+      return;
+    }
+    setHeadcountError(null);
     const resolvedIndustry: IndustryBucket =
       industryOther.trim().length > 0 ? "other" : industry;
     onSubmit({
       company,
-      headcount,
+      headcount: parsedHeadcount,
       state,
       multiState,
       industry: resolvedIndustry,
@@ -160,13 +177,25 @@ export function CalculatorForm({
           </label>
           <input
             id="headcount"
-            type="number"
-            min={1}
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
             required
-            value={headcount}
-            onChange={(e) => setHeadcount(Number(e.target.value))}
+            value={headcountInput}
+            onChange={(e) => {
+              const next = e.target.value;
+              if (/^[0-9]*$/.test(next)) {
+                setHeadcountInput(next);
+                if (headcountError) setHeadcountError(null);
+              }
+            }}
             className="mt-1 w-full rounded-md border border-btc-gray/30 px-3 py-2 focus:border-btc-teal"
           />
+          {headcountError && (
+            <p role="alert" className="mt-1 text-sm font-medium text-btc-gray">
+              {headcountError}
+            </p>
+          )}
         </div>
 
         <div>
@@ -330,9 +359,12 @@ export function CalculatorForm({
             className="mt-1 w-full rounded-md border border-btc-gray/30 px-3 py-2 focus:border-btc-teal"
           />
           <p className="mt-1 text-xs text-btc-gray">
-            Pre-filled at {formatCurrency(benchmark.annualSalary)} from{" "}
-            {benchmark.source} (last verified {benchmark.lastVerified}).
-            Editable, this is your number to adjust.
+            Pre-filled at{" "}
+            {formatCurrencyThousands(
+              roundUpToNearestThousand(benchmark.annualSalary),
+            )}{" "}
+            (rounded up) from {benchmark.source} (last verified{" "}
+            {benchmark.lastVerified}). Editable, this is your number to adjust.
           </p>
         </div>
       </fieldset>

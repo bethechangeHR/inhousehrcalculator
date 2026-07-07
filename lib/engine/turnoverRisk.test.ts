@@ -45,8 +45,8 @@ describe("calculateTurnoverRiskCost", () => {
     expect(result.annualProbability).toBe(TURNOVER_ANNUAL_PROBABILITY.value);
   });
 
-  it("flags the line as unverified because probability is unverified", () => {
+  it("flags the line's confidence as matching the probability input's confidence", () => {
     const result = calculateTurnoverRiskCost(72910, "generalist");
-    expect(result.confidence).toBe("unverified");
+    expect(result.confidence).toBe(TURNOVER_ANNUAL_PROBABILITY.confidence);
   });
 });

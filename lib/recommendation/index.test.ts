@@ -118,6 +118,17 @@ describe("buildRecommendation", () => {
     }
   });
 
+  it("never implies BTC's price is roughly comparable to the displayed in-house cost", () => {
+    // "For roughly what this hire costs, you get a whole team" is an implied
+    // cost-equivalence claim about BTC's own price, which rule zero forbids
+    // just as much as a literal dollar figure would.
+    const result = buildRecommendation(baseInput());
+    const json = JSON.stringify(result).toLowerCase();
+    expect(json).not.toMatch(/roughly what this hire costs/);
+    expect(json).not.toMatch(/for (roughly|about|around) what/);
+    expect(json).not.toMatch(/same or less than a hire/);
+  });
+
   it("never contains an em dash or en dash in any generated string field", () => {
     const result = buildRecommendation(baseInput());
     const json = JSON.stringify(result);
@@ -125,9 +136,18 @@ describe("buildRecommendation", () => {
     expect(json).not.toMatch(/–/); // en dash
   });
 
-  it("includes exactly one proof line with a source citation", () => {
+  it("includes exactly one proof line with a prospect-safe source citation", () => {
     const result = buildRecommendation(baseInput());
-    expect(result.proofLine.source).toMatch(/btc-kb-client-facing\.md/);
+    // The citation must never point to an internal-only file a prospect has
+    // no way to open or verify.
+    expect(result.proofLine.source).not.toMatch(/\.md/);
+    expect(result.proofLine.source).toMatch(/be the change hr/i);
     expect(result.proofLine.headline.length).toBeGreaterThan(0);
+  });
+
+  it("never cites an internal-only markdown filename anywhere in the recommendation output", () => {
+    const result = buildRecommendation(baseInput());
+    const json = JSON.stringify(result);
+    expect(json).not.toMatch(/\.md/);
   });
 });

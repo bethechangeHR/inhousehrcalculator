@@ -3,13 +3,13 @@ import {
   calculateRecruitingCost,
   calculateRampCost,
   calculateHrisCost,
-  calculateOverheadCost,
+  calculateEquipmentSetupCost,
 } from "./hiringCosts";
 import {
   RECRUITING_COST_PER_HIRE,
   RAMP_COST_PERCENT_OF_SALARY,
   HRIS_MONTHLY_COST_ESTIMATE,
-  OVERHEAD_MONTHLY_PER_EMPLOYEE_ESTIMATE,
+  EQUIPMENT_SETUP_COST_ESTIMATE,
 } from "@/data/assumptions";
 
 describe("calculateRecruitingCost", () => {
@@ -38,17 +38,14 @@ describe("calculateHrisCost", () => {
       HRIS_MONTHLY_COST_ESTIMATE.value * 12,
       2,
     );
-    expect(result.confidence).toBe("unverified");
+    expect(result.confidence).toBe("estimate");
   });
 });
 
-describe("calculateOverheadCost", () => {
-  it("annualizes the monthly per-employee overhead estimate for one hire", () => {
-    const result = calculateOverheadCost();
-    expect(result.annualAmount).toBeCloseTo(
-      OVERHEAD_MONTHLY_PER_EMPLOYEE_ESTIMATE.value * 12,
-      2,
-    );
-    expect(result.confidence).toBe("unverified");
+describe("calculateEquipmentSetupCost", () => {
+  it("returns the flat one-time equipment/workspace setup estimate, not multiplied by 12", () => {
+    const result = calculateEquipmentSetupCost();
+    expect(result.annualAmount).toBe(EQUIPMENT_SETUP_COST_ESTIMATE.value);
+    expect(result.confidence).toBe("estimate");
   });
 });

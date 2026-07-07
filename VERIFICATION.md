@@ -1,5 +1,199 @@
 # VERIFICATION.md
 
+## UPDATE 2026-07-08 (third pass): input UX, salary readability, cost-model accuracy audit
+
+Noah raised four concerns after using the live tool: (1) the headcount field
+snapped to "0" and couldn't be left empty, with an unwanted native spinner;
+(2) the salary benchmark displayed as an awkward exact figure (e.g.
+"$62,905") instead of an easy-to-read rounded number; (3) whether the
+fully-loaded cost figures were accurate, HR-hire-specific (not costs that
+would be incurred anyway), and not over-inflated, and whether the "for
+roughly what this hire costs" claim was defensible; (4) whether any citation
+pointed to an internal-only BTC document a prospect has no way to verify.
+Instructed to determine the correct answer from real research and execute,
+not just pick a preference.
+
+**1. Headcount input, fixed.** `components/CalculatorForm.tsx`: switched
+from a controlled `type="number"` input (which coerces an emptied field to
+`Number("") === 0`, then re-renders that `0` right back into the field,
+making it impossible to leave blank) to a `type="text" inputMode="numeric"
+pattern="[0-9]*"` input holding raw string state. The field can now be
+genuinely empty. No native spinner (text inputs don't have one). Submission
+is blocked with an inline error ("Enter the number of employees.") for
+empty, non-numeric, zero, or negative input, verified live in the browser:
+clearing the field leaves it visibly blank (`input.value === ""`,
+confirmed via DOM inspection), and a manually dispatched input+click
+sequence (equivalent to a real user typing "0" and clicking submit) shows
+the error and does not advance the form.
+
+**2. Salary readability, fixed, and re-scoped as a base-number change, not
+just display.** Per the exact wording ("round up and keep it as a base in
+the number"), added `roundUpToNearestThousand` and `formatCurrencyThousands`
+to `lib/utils/format.ts`, new tests in `lib/utils/format.test.ts`. The
+rounded-up figure (e.g. $62,905 becomes $63,000, displayed "$63K") is now
+the actual default/editable base salary value used by the engine, in both
+`CalculatorForm.tsx` (manual entry) and `CalculatorApp.tsx`'s
+`valuesFromPrefill` (email-mode auto-run), not merely a cosmetic label.
+Rounds up only, never down, so the shown default is never lower than the
+real benchmark it derives from.
+
+**3. Cost-model accuracy audit, backed by real research, not preference.**
+Read every line in `data/assumptions.ts` and `lib/engine/`, then ran live web
+research (WebSearch, since direct bls.gov fetches are blocked to automated
+tools, confirmed again this pass) to check three placeholder figures that
+were flagged unverified in the first pass:
+
+- **HRIS cost**: real 2026 HRIS-pricing guides (People Managing People,
+  Oyster HR, Soteria HR, Sloneek) converge on roughly $200 to $250/month
+  flat-rate for a small team, or $6 to $25 per-employee-per-month. The prior
+  $150/mo figure UNDERSTATED the real market rate. Updated to $200/mo (the
+  low end of the researched range), confidence upgraded `unverified` to
+  `estimate`, real citations added. This makes the total slightly HIGHER,
+  the opposite of what "not over-inflated" might suggest, because the honest
+  number is higher, not lower.
+- **Overhead allocation**: the prior model charged $250/month ($3,000/year)
+  as a RECURRING charge, which research does not support: most SMBs in this
+  ICP already have office space and are not paying new ongoing occupancy
+  cost per hire. What multiple 2026 SMB onboarding-cost studies DO support
+  is a ONE-TIME equipment/workspace setup cost in the $1,000 to $2,000
+  range (laptop, monitor, desk, software licenses). Reclassified as a
+  ONE-TIME cost, renamed `EQUIPMENT_SETUP_COST_ESTIMATE`, value $1,500 (the
+  midpoint), confidence `estimate` with real citations. This directly
+  answers Noah's question "would this cost still be incurred if the
+  prospect chooses to work with us instead": no, a one-time setup cost for
+  making THIS hire would not be incurred if the business outsources instead,
+  which the prior recurring-forever framing obscured.
+- **Turnover annual probability**: direct BLS JOLTS table fetches remain
+  blocked to automated tools, but secondary reporting on the JOLTS releases
+  puts the Professional and Business Services monthly quits rate at roughly
+  2.0% to 2.1% in the most recent 2025/2026 releases. Naively annualizing
+  (x12) gives roughly 24%; 20% is used as a conservative reduction from that
+  naive extrapolation. This REVISES THE PRIOR PLACEHOLDER (15%) UPWARD, not
+  downward. Confidence upgraded `unverified` to `estimate`, since it is now
+  grounded in real, cited, industry-specific BLS data rather than a generic
+  round-number guess. A human with browser access should still confirm the
+  exact BLS annual-average table figure (Table 22) before launch, since
+  automated fetch to bls.gov is blocked; this is now a precision check, not
+  a from-scratch sourcing problem.
+
+**One-time vs. recurring cost split, the fix for "not over-inflated" and
+"HR-hire-specific."** Recruiting cost and ramp/onboarding cost are one-time,
+first-year-only expenses; the equipment-setup cost above is now also
+one-time. All three were previously summed into a single figure labeled
+"fully-loaded ANNUAL cost," which overstated the true steady-state cost
+from year two onward. `lib/engine/types.ts` and `lib/engine/index.ts`
+restructured: `EngineResult` now reports `totalAnnualRecurringCost` (salary,
+payroll taxes, benefits load, HRIS, turnover risk — genuinely recurring
+every year), `totalOneTimeCost` (recruiting, ramp, equipment setup —
+incurred once, in the year the hire is made), `totalMonthlyCost` (recurring
+only, divided by 12, not blended with one-time costs), and
+`totalYearOneCost` (the sum of both, the full first-year commitment).
+`components/CostBreakdown.tsx` redesigned: primary headline is the year-one
+total, a secondary line directly below states the ongoing annual/monthly
+figure "once the one-time hiring costs below are behind you," and the
+itemized breakdown is now grouped under "Ongoing, every year this hire is
+employed" and "One-time, year one only" headers. Verified live in the
+browser: for the 25-employee CA generalist scenario at the rounded $84,000
+base salary, the year-one total renders as $165,744, with $142,809/year
+($11,901/month) shown as the ongoing figure directly below.
+
+Golden-master tests (`lib/engine/goldenMaster.test.ts`) re-derived by hand
+for both scenarios with the new assumptions:
+
+- Scenario A (25-EE CA generalist, $83,846.50 exact benchmark before
+  form-level rounding): recurring $142,552.77/yr ($11,879.40/mo), one-time
+  $22,905.84, year-one total $165,458.61.
+- Scenario B (80-EE CA manager, $161,034.50 exact benchmark): recurring
+  $309,882.34/yr ($25,823.53/mo), one-time $37,571.56, year-one total
+  $347,453.89.
+
+(These hand-reconciled figures use the exact unrounded benchmark, matching
+the engine's own internal precision; the $165,744 figure verified live in
+the browser above is slightly higher because the form itself now uses the
+rounded-up $84,000 base salary as the actual input, per item 2.)
+
+**4. Internal-only citation, found and fixed.** The two BTC case-study proof
+lines (`lib/recommendation/proofLines.ts`) cited `"btc-kb-client-facing.md,
+section 5"`, and this citation RENDERED VERBATIM on the result page (via
+`RecommendationDisplay.tsx`'s "Source: {proofLine.source}" line). A prospect
+has no way to open or verify an internal filename. Changed the citation to
+plain, honest attribution: `"Be the Change HR client engagement, anonymized
+at the client's request"`. Swept the rest of the codebase for any other
+UI-rendered citation pointing to an internal-only doc: none found (the two
+unused, uncalled `AVERAGE_EMPLOYMENT_LAWSUIT_COST` and
+`INDUSTRY_STAT_MIT_SLOAN_PROFIT_MULTIPLE` / `INDUSTRY_STAT_GALLUP_ENGAGEMENT`
+constants in `data/assumptions.ts` do cite `btc-source-of-truth.md`, but
+they are dead code, never imported or rendered anywhere; flagged here for
+Noah's awareness, not fixed since fixing dead code was outside what was
+asked). Added `lib/recommendation/index.test.ts` tests asserting no `.md`
+citation ever appears in the recommendation output, and updated the
+existing proof-line test to assert the new prospect-safe citation instead
+of the old internal filename.
+
+**Also found and fixed: an implied cost-equivalence claim, a real rule-zero
+adjacency.** The outsource-favored verdict headline read _"For roughly what
+this hire costs, a boutique HR team covers far more ground."_ This has no
+dollar sign, so it passed every earlier em/en-dash and BTC-pricing grep, but
+it is an implied claim that BTC's price is roughly comparable to the
+displayed in-house cost figure, exactly the "no numeric same-or-less-than-a-
+hire claim" rule zero exists to forbid. Changed to _"A boutique HR team
+covers far more ground than this one hire can,"_ a purely qualitative claim
+with no cost-comparison gesture. Added a regression test in
+`lib/recommendation/index.test.ts` asserting no cost-equivalence phrasing
+("roughly what this hire costs", "for roughly/about/around what", "same or
+less than a hire") ever appears in the recommendation output.
+
+**Full verification gate, re-run after all changes above:**
+
+```
+$ npm test
+ Test Files  13 passed (13)
+      Tests  92 passed (92)
+```
+
+(Up from 12 files / 85 tests in the second pass; 1 new test file
+`lib/utils/format.test.ts`, new assertions in
+`lib/recommendation/index.test.ts`, `lib/engine/index.test.ts`,
+`lib/engine/hiringCosts.test.ts`, `lib/engine/turnoverRisk.test.ts`,
+`lib/engine/goldenMaster.test.ts` re-derived with the new figures.)
+
+```
+$ npm run typecheck
+> tsc --noEmit
+(no output, exit 0)
+```
+
+```
+$ npm run lint
+> next lint
+✔ No ESLint warnings or errors
+```
+
+```
+$ npm run format:check
+> prettier --check .
+Checking formatting...
+All matched files use Prettier code style!
+```
+
+**Rendered-page checks, done live in the browser this pass** (`npm run dev`
+on port 3210, Chrome preview tools):
+
+- Headcount field: confirmed genuinely empty when cleared (not "0"),
+  confirmed as a plain textbox with no native spinner in the accessibility
+  tree, confirmed submission blocks with a visible inline error for "0".
+- Salary display: confirmed "$84K" renders for the CA generalist default
+  (rounded up from the exact $83,846.50 to $84,000), confirmed the rounded
+  value is the actual number flowing into the calculation (not just a label).
+- Result page: confirmed the year-one/ongoing split renders with the
+  correct numbers, confirmed the old cost-equivalence headline is gone and
+  the new qualitative headline renders instead, confirmed zero `.md`
+  citations anywhere in the rendered page, confirmed the honest "Be the
+  Change HR client engagement" attribution renders instead, confirmed the
+  itemized breakdown correctly groups lines under "Ongoing" and "One-time"
+  headers with the equipment-setup line showing "$1,500.00 one-time" and the
+  HRIS line reflecting the new $200/mo ($2,400/yr) figure.
+
 ## UPDATE 2026-07-07 (second pass): SAS-magnet / reverse-lead-magnet alignment
 
 A second pass aligned the tool to the SAS-magnet mechanic: instant auto-run
@@ -33,7 +227,7 @@ only the confirmed gaps were built.
    Fires once per load in `CalculatorApp` via a `useRef` guard, in both
    channel modes, before any form interaction. Verified live: the browser
    console shows `[calculator_viewed] ... logging payload instead of
-   sending` on every page load in both paid and email mode, before any click.
+sending` on every page load in both paid and email mode, before any click.
    Unit tests: `channels/webhook.test.ts`, new `fireCalculatorViewedWebhook`
    describe block, asserts the POST body has `event: "calculator_viewed"`,
    carries `autoRan` and the identifying params, and has no `email` field
@@ -45,7 +239,7 @@ only the confirmed gaps were built.
    `CompleteRegistration` it fired before). New
    `components/PixelBootstrap.tsx` injects the actual Meta base script
    (official Meta boilerplate) plus `fbq('init', ...)` and `fbq('track',
-   'PageView')`, and conditionally injects Google gtag.js and LinkedIn
+'PageView')`, and conditionally injects Google gtag.js and LinkedIn
    Insight Tag base scripts, each gated on its own env ID so either can be
    turned on independently later with no code change. Mounted in
    `app/layout.tsx`. The feature flag (`NEXT_PUBLIC_ENABLE_PIXEL`) still
@@ -56,7 +250,7 @@ only the confirmed gaps were built.
    DOM (`document.querySelector('script[src*="fbevents"]')` returns truthy),
    and the init/PageView/CalculatorViewed/CalculatorCompleted calls execute
    (confirmed by Meta's own SDK warning `"[Meta Pixel] - Invalid PixelID:
-   null."`, which fires only when a real call reaches the loaded SDK with a
+null."`, which fires only when a real call reaches the loaded SDK with a
    non-conforming test ID, proving the call path works end to end. A real
    pixel ID was intentionally not used for this test).
 4. **Personalized result intro, accurate-or-omit.** New

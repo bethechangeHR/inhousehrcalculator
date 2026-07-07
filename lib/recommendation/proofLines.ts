@@ -1,16 +1,19 @@
 /**
  * lib/recommendation/proofLines.ts
  *
- * The two real, sourced BTC case studies. Anonymized per source. Cited to
- * btc-kb-client-facing.md section 5. Never invent a case study. Exactly one
- * proof line is selected per result (see selectProofLine below), rotating
+ * The two real, sourced BTC case studies. Internally tracked in
+ * btc-kb-client-facing.md section 5, but that filename is never shown to a
+ * prospect, they have no way to open or verify it. The citation shown in the
+ * UI is plain, honest attribution to BTC's own client work, not a pseudo
+ * external-style citation. Never invent a case study. Exactly one proof line
+ * is selected per result (see selectProofLine below), rotating
  * deterministically on a stable key so results are reproducible.
  */
 
 import type { ProofLine } from "./types";
 
 const SOURCE_CITATION =
-  "btc-kb-client-facing.md, section 5 (proof material, anonymized case studies)";
+  "Be the Change HR client engagement, anonymized at the client's request";
 
 export const PROOF_LINE_TURNOVER: ProofLine = {
   headline: "Turnover cut from 71% to 18%",

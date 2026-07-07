@@ -6,6 +6,18 @@ was signed off). Noah's call: leave it live and review in place rather than
 take it down. Treat items below as the gate for calling this officially
 launched, not as a pre-launch blocker on the URL itself.
 
+**2026-07-08, third pass:** fixed the headcount field (was snapping to "0",
+had a native spinner, now a plain text field that can be genuinely empty),
+rounded salary defaults up to the nearest $1,000 as the actual base number
+used ("$63K" instead of "$62,905"), re-sourced HRIS/overhead/turnover-
+probability with real research (see below, two of three numbers moved UP,
+not down), reclassified one-time hiring costs (recruiting, ramp, equipment
+setup) out of the "annual" total into a separate year-one/ongoing split, and
+fixed an internal-only citation that was rendering to prospects plus an
+implied BTC-price-comparison claim in the outsource-favored headline. Full
+detail in `VERIFICATION.md`'s third-pass section. Not yet pushed, see
+"Before anything else" below.
+
 **2026-07-07, second pass:** the tool was aligned to the SAS-magnet /
 reverse-lead-magnet mechanic. Added: instant auto-run on load for pre-filled
 email-mode links (no form, no click, when a headcount param is present),
@@ -63,15 +75,25 @@ the build environment and still need to be run by a human before launch.
 - [ ] **CA/LA metro salary adjustment (1.15x multiplier)**: single-source,
       not independently cross-confirmed against bls.gov directly. Confirm
       or replace with a direct BLS metro pull if you have access.
-- [ ] **HRIS monthly cost ($150/mo placeholder)**: not sourced to a real
-      benchmark. Replace with a real SMB HRIS pricing figure if you want
-      more precision here.
-- [ ] **Overhead per employee ($250/mo placeholder)**: not sourced. Same as
-      above.
-- [ ] **Turnover annual probability (15% placeholder)**: could not verify
-      against BLS JOLTS this pass. This is the single most important
-      "unverified" flag in the tool, since it directly drives the turnover
-      risk dollar line. Confirm before launch if at all possible.
+- [ ] **HRIS monthly cost (now $200/mo, was $150)**: re-sourced 2026-07-08
+      to real 2026 HRIS-pricing guides ($200-$250/mo is the common small-
+      team flat-rate range). Confidence upgraded to "estimate." Still worth
+      a spot-check against whatever HRIS BTC itself would recommend a
+      prospect budget for, but no longer an unsourced guess.
+- [ ] **Equipment/workspace setup (now a ONE-TIME $1,500, was a recurring
+      $250/mo "overhead" line)**: re-sourced 2026-07-08 to real SMB
+      onboarding-cost research ($1,000-$2,000 one-time range). This is a
+      structural change, not just a number change, confirm you're
+      comfortable with the one-time framing (it no longer repeats every
+      year in the total).
+- [ ] **Turnover annual probability (now 20%, was 15%)**: re-sourced
+      2026-07-08 to real BLS JOLTS professional/business-services quits-
+      rate data (direct bls.gov table fetch still blocked to automated
+      tools, so this is the best available secondary-sourced figure, not a
+      primary-source pull). Confidence upgraded to "estimate." This number
+      went UP, which raises the turnover-risk cost line and the total. A
+      human with browser access should still try to pull the exact BLS
+      annual-average table (Table 22) figure before launch.
 - [ ] **California FUTA effective rate (1.8%, confirmed for 2025)**: the
       2026 final rate is not yet published federally. Re-check before the
       next tax year.
@@ -82,10 +104,15 @@ the build environment and still need to be run by a human before launch.
 ## BTC claims to eyeball confirm
 
 - [ ] **Proof line 1 (turnover 71% to 18%, $392K saved)**: pulled from
-      `btc-kb-client-facing.md` section 5. Confirm you are still
-      comfortable using this anonymized case study externally.
+      `btc-kb-client-facing.md` section 5 internally. As of 2026-07-08 the
+      citation shown TO THE PROSPECT no longer names that internal file
+      (it now reads "Be the Change HR client engagement, anonymized at the
+      client's request"), since a prospect had no way to open or verify an
+      internal filename. Confirm you are still comfortable using this
+      anonymized case study externally, and that the new attribution
+      wording is how you want it phrased.
 - [ ] **Proof line 2 (I-9 exposure, 80% reduction)**: same file, same
-      section. Same confirmation needed.
+      section, same citation fix. Same confirmation needed.
 - [ ] **Capability/risk contrast bullets** (`lib/recommendation/index.ts`,
       `CAPABILITY_CONTRAST`): flat retainer, not-a-PEO, HR Pros not
       salespeople. Confirm the wording still matches how you want this
@@ -125,6 +152,23 @@ the build environment and still need to be run by a human before launch.
 - [ ] Confirm the "email me this breakdown" secondary CTA copy and placement
       (`components/SendBreakdown.tsx`) reads right under the primary booking
       CTA, not competing with it.
+- [ ] **Third pass, 2026-07-08:** confirm the year-one/ongoing cost split
+      reads clearly (`components/CostBreakdown.tsx`), the headcount field
+      behaves correctly (genuinely empty when cleared, no spinner, blocks
+      an invalid submit with a visible message), the rounded "$XXK" salary
+      default looks right across all four role levels, and that the new
+      outsource-favored headline ("A boutique HR team covers far more
+      ground than this one hire can") reads well without the removed cost-
+      comparison phrasing.
+- [ ] Two unused, uncalled constants in `data/assumptions.ts`
+      (`AVERAGE_EMPLOYMENT_LAWSUIT_COST` citing the $200K industry lawsuit
+      figure, and `INDUSTRY_STAT_MIT_SLOAN_PROFIT_MULTIPLE` /
+      `INDUSTRY_STAT_GALLUP_ENGAGEMENT`) still cite `btc-source-of-truth.md`
+      in their source field. They are dead code, never imported or rendered
+      anywhere, so this is not a live prospect-facing issue, but flagged in
+      case you want either wired into the tool later (in which case the
+      citation needs the same prospect-safe treatment as the proof lines)
+      or removed as unused.
 
 ## Sign-off
 

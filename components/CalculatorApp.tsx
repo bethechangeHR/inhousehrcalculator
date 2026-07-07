@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { calculateInHouseCost } from "@/lib/engine";
 import { resolveSalaryBenchmark } from "@/lib/engine/salaryBenchmark";
+import { roundUpToNearestThousand } from "@/lib/utils/format";
 import { buildRecommendation } from "@/lib/recommendation";
 import type { EngineResult } from "@/lib/engine/types";
 import type { RecommendationResult } from "@/lib/recommendation/types";
@@ -74,7 +75,7 @@ function valuesFromPrefill(prefill: EmailModePrefill): CalculatorFormValues {
     currentHrSetup: "none",
     promptingReason: "outgrowing_informal_hr",
     roleLevel,
-    baseSalary: Math.round(benchmark.annualSalary),
+    baseSalary: roundUpToNearestThousand(benchmark.annualSalary),
   };
 }
 
@@ -173,7 +174,7 @@ export function CalculatorApp({
       industry: formValues.industry,
       roleLevel: formValues.roleLevel,
       baseSalary: formValues.baseSalary,
-      totalAnnualCost: engineResult.totalAnnualCost,
+      totalYearOneCost: engineResult.totalYearOneCost,
       totalMonthlyCost: engineResult.totalMonthlyCost,
       verdict: recommendation.verdict,
       speedToLead: { enabled: mode === "paid", smsOptIn: Boolean(phone) },
@@ -203,7 +204,7 @@ export function CalculatorApp({
       industry: values.industry,
       roleLevel: values.roleLevel,
       baseSalary: values.baseSalary,
-      totalAnnualCost: result.totalAnnualCost,
+      totalYearOneCost: result.totalYearOneCost,
       totalMonthlyCost: result.totalMonthlyCost,
       verdict: rec.verdict,
       speedToLead: { enabled: false, smsOptIn: false },
@@ -220,7 +221,7 @@ export function CalculatorApp({
       company: formValues?.company || emailPrefill?.company,
       name: emailPrefill?.name,
       verdict: recommendation.verdict,
-      totalAnnualCost: engineResult.totalAnnualCost,
+      totalYearOneCost: engineResult.totalYearOneCost,
     });
   }
 

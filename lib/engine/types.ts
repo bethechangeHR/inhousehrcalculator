@@ -38,6 +38,7 @@ export interface CostLineItem {
 }
 
 export interface EngineResult {
+  // --- Ongoing, recurring every year the hire is employed ---
   baseSalary: CostLineItem;
   employerPayrollTaxes: {
     ficaSocialSecurity: CostLineItem;
@@ -48,16 +49,33 @@ export interface EngineResult {
   };
   benefitsLoad: CostLineItem;
   /** Non-additive, informational only. Already included inside
-   * benefitsLoad. Never sum this into totalAnnualCost separately. */
+   * benefitsLoad. Never sum this into a total separately. */
   ptoCoverageInfo: CostLineItem;
-  recruitingCost: CostLineItem;
-  rampCost: CostLineItem;
   hrisCost: CostLineItem;
-  overheadCost: CostLineItem;
   turnoverRiskCost: CostLineItem & {
     annualProbability: number;
     replacementMultiple: number;
   };
-  totalAnnualCost: number;
+  /** Sum of the recurring lines above. What this hire costs every year,
+   * steady-state, after the one-time year-one hiring costs below are done. */
+  totalAnnualRecurringCost: number;
+  /** totalAnnualRecurringCost / 12. The ongoing monthly burn rate, not
+   * blended with one-time hiring costs. */
   totalMonthlyCost: number;
+
+  // --- One-time, incurred only in the year this hire is made ---
+  recruitingCost: CostLineItem;
+  rampCost: CostLineItem;
+  /** Equipment/workspace setup, one-time. Renamed from a prior "overhead"
+   * line that incorrectly modeled this as a recurring monthly charge; see
+   * data/assumptions.ts EQUIPMENT_SETUP_COST_ESTIMATE for why. */
+  equipmentSetupCost: CostLineItem;
+  /** Sum of the one-time lines above. */
+  totalOneTimeCost: number;
+
+  /** totalAnnualRecurringCost + totalOneTimeCost. The full cash commitment
+   * of actually making this hire in its first year. This is the headline
+   * "fully-loaded cost" figure; totalAnnualRecurringCost is the smaller,
+   * ongoing figure from year two onward. */
+  totalYearOneCost: number;
 }

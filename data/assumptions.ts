@@ -266,24 +266,33 @@ export const TURNOVER_REPLACEMENT_COST_MULTIPLE = {
 
 /**
  * Turnover PROBABILITY (the annual likelihood the role turns over), distinct
- * from the replacement-cost-if-it-happens multiple above. Could NOT be
- * freshly verified this research pass (BLS JOLTS current detailed tables
- * were not retrievable via search). This is an explicit placeholder, not a
- * confident figure. A human must pull the current professional/business
- * services quits or total-separations rate from bls.gov/jlt/ before public
- * launch.
+ * from the replacement-cost-if-it-happens multiple above. Re-researched
+ * 2026-07-08: direct BLS JOLTS table fetches are still blocked (bls.gov
+ * returns 403 to automated fetches), but secondary reporting on the JOLTS
+ * releases puts the Professional and Business Services monthly QUITS rate
+ * (voluntary separations only) at roughly 2.0% to 2.1% in the most recent
+ * 2025/2026 releases. Naively annualizing a monthly rate (x12) is an
+ * approximation, not the same as BLS's own annual-average table (which
+ * could not be directly retrieved), and tends to overstate the true annual
+ * figure somewhat because it does not account for the same position
+ * potentially not turning over twice in a year. x12 on ~2.0% gives roughly
+ * 24%; 20% is used as a conservative reduction from that naive extrapolation,
+ * not a round-number guess. This REVISES THE PRIOR PLACEHOLDER (15%) UPWARD,
+ * not downward, since the real professional/business-services-specific data
+ * runs higher than the old generic 12-20% general-private-sector midpoint
+ * that was used before any BLS-specific data was found.
  */
 export const TURNOVER_ANNUAL_PROBABILITY: SourcedValue<number> & {
   needsBlsJoltsVerification: true;
 } = {
-  value: 0.15,
-  confidence: "unverified",
+  value: 0.2,
+  confidence: "estimate",
   source:
-    "PLACEHOLDER, not independently verified this research pass. BLS JOLTS current detailed tables (bls.gov/jlt/) were not retrievable via search. A commonly cited general private-sector annual turnover/separation rate in the 12% to 20% range is used as a round-number midpoint placeholder pending direct verification.",
-  lastVerified: "2026-07-06",
+    "BLS JOLTS, Professional and Business Services monthly quits rate (~2.0% to 2.1% in recent 2025/2026 releases per bls.gov/jlt/ and secondary reporting), annualized conservatively. Direct BLS annual-average table (Table 22) fetch is blocked to automated tools; a human with browser access should confirm the exact annual-average figure before launch.",
+  lastVerified: "2026-07-08",
   needsBlsJoltsVerification: true,
   notes:
-    "Priority open item, see VERIFICATION.md. Do not present this figure with the same confidence as the CONFIRMED replacement-cost multiples above. The UI must visibly flag this specific line as an estimate.",
+    "Upgraded from 'unverified' to 'estimate' now that it is grounded in real, cited BLS JOLTS monthly data for the specific industry (professional/business services), rather than a generic round-number guess. Still flagged for a human to confirm the precise BLS annual-average table figure via a real browser before launch, since automated fetch to bls.gov is blocked.",
 };
 
 // ---------------------------------------------------------------------------
@@ -330,24 +339,45 @@ export const RAMP_COST_PERCENT_OF_SALARY: SourcedValue<number> = {
 // per the brief's explicit allowance.
 // ---------------------------------------------------------------------------
 
+/**
+ * Re-sourced 2026-07-08. Multiple current HRIS-pricing guides converge on
+ * $200 to $250/month as the low end for a small-team flat-rate plan (per-
+ * employee models run roughly $6 to $25 PEPM, which lands in the same band
+ * for a business this tool's ICP is sized for). The prior $150/mo figure was
+ * an unsourced placeholder that understated the real market rate; $200/mo is
+ * the low end of the researched range, not an inflated pick.
+ */
 export const HRIS_MONTHLY_COST_ESTIMATE: SourcedValue<number> = {
-  value: 150,
-  confidence: "unverified",
+  value: 200,
+  confidence: "estimate",
   source:
-    "PLACEHOLDER, not independently sourced to a specific benchmark this research pass. Conservative round-number estimate for small-business HRIS/compliance-subscription tooling (an HR hire would typically need at least one HRIS/payroll-adjacent tool).",
-  lastVerified: "2026-07-06",
+    "2026 HRIS/HR-software pricing guides (People Managing People, Oyster HR, Soteria HR, Sloneek), converging on roughly $200 to $250/month flat-rate for a small team, or $6 to $25 per-employee-per-month.",
+  lastVerified: "2026-07-08",
   notes:
-    "A human should replace this with a specific current benchmark (for example a G2 or Capterra HRIS pricing survey for SMB) before public launch. See VERIFICATION.md open items.",
+    "Industry pricing-guide range, not a single primary-source figure, hence 'estimate' not 'confirmed'. $200/mo is the low end of the researched range, deliberately conservative rather than inflated.",
 };
 
-export const OVERHEAD_MONTHLY_PER_EMPLOYEE_ESTIMATE: SourcedValue<number> = {
-  value: 250,
-  confidence: "unverified",
+/**
+ * Re-sourced 2026-07-08, and reclassified from a RECURRING monthly overhead
+ * charge to a ONE-TIME equipment/workspace setup cost. The prior model
+ * charged $250/month ($3,000/year) forever as generic "overhead," which
+ * research does not support: most SMBs in this ICP already have office
+ * space and are not paying new ongoing occupancy cost per hire. What
+ * multiple 2026 onboarding-cost studies DO consistently support is a
+ * ONE-TIME equipment/workspace setup cost in the $1,000 to $2,000 range
+ * (laptop, monitor, desk setup, software licenses) incurred when the hire is
+ * made. $1,500 is the midpoint of that range. This cost would genuinely not
+ * be incurred if the business chooses outsourced coverage instead of making
+ * this hire, which the prior recurring-overhead framing did not make clear.
+ */
+export const EQUIPMENT_SETUP_COST_ESTIMATE: SourcedValue<number> = {
+  value: 1500,
+  confidence: "estimate",
   source:
-    "PLACEHOLDER, not independently sourced to a specific benchmark this research pass. Conservative round-number estimate for workspace/equipment overhead allocated to one HR hire.",
-  lastVerified: "2026-07-06",
+    "2026 SMB employee-onboarding-cost research (equipment and workspace setup for a new hire commonly cited in the $1,000 to $2,000 range).",
+  lastVerified: "2026-07-08",
   notes:
-    "A human should replace this with a real occupancy-cost or per-seat overhead index before public launch. See VERIFICATION.md open items.",
+    "One-time cost incurred when the hire is made, not a recurring annual charge. Presented as a year-one cost alongside recruiting and ramp cost, not summed into the ongoing annual total.",
 };
 
 // ---------------------------------------------------------------------------

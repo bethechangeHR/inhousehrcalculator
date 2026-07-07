@@ -40,7 +40,11 @@ export interface CalculatorCompletedPayload {
   industry: IndustryBucket;
   roleLevel: HrRoleLevel;
   baseSalary: number;
-  totalAnnualCost: number;
+  /** The full first-year cost, including one-time hiring costs. See
+   * lib/engine/types.ts EngineResult.totalYearOneCost. */
+  totalYearOneCost: number;
+  /** The ongoing recurring monthly cost from year two onward, excluding
+   * one-time hiring costs. See EngineResult.totalMonthlyCost. */
   totalMonthlyCost: number;
   verdict: string;
   /** Structures the payload for a speed-to-lead SMS handoff even though
@@ -86,5 +90,5 @@ export interface BreakdownRequestedPayload {
   company?: string;
   name?: string;
   verdict: string;
-  totalAnnualCost: number;
+  totalYearOneCost: number;
 }

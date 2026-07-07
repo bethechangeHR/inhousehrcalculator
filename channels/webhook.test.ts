@@ -20,7 +20,7 @@ function samplePayload(): CalculatorCompletedPayload {
     industry: "professional_services",
     roleLevel: "generalist",
     baseSalary: 83846.5,
-    totalAnnualCost: 163004.75,
+    totalYearOneCost: 163004.75,
     totalMonthlyCost: 13583.73,
     verdict: "outsource_favored",
     speedToLead: { enabled: true, smsOptIn: false },
@@ -64,7 +64,7 @@ describe("fireCalculatorCompletedWebhook", () => {
     const body = JSON.parse(options.body);
     expect(body.event).toBe("calculator_completed");
     expect(body.email).toBe(payload.email);
-    expect(body.totalAnnualCost).toBe(payload.totalAnnualCost);
+    expect(body.totalYearOneCost).toBe(payload.totalYearOneCost);
   });
 
   it("returns sent:false on a network error without throwing", async () => {
@@ -158,7 +158,7 @@ describe("fireBreakdownRequestedWebhook", () => {
       email: "lead@example.com",
       company: "Acme",
       verdict: "outsource_favored",
-      totalAnnualCost: 163004.75,
+      totalYearOneCost: 163004.75,
     });
 
     expect(result.sent).toBe(true);
